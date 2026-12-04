@@ -67,6 +67,12 @@ URL for the package's endpoint normally ends that way. That user must be able to
 TSANet: before deleting, check they can search for a partner company from a Case (the
 same kind of call).
 
+Source, for anyone checking: the suffix check is `isSalesforceWebhook` in
+`force-app/main/default/classes/TSANetWebhookTriggerHandler.cls` (lines 43-46 at 2.14).
+2.13 used the same suffix: `TSANetWebhookTriggerHandler.cls` lines 52-53 and
+`TSANetCredentialsHelper.cls` line 108 at tag `Release-v2.13`. The delete path is
+`webhook_by_id` in `EndpointManager.cls`.
+
 Check: wait a minute, then run the error-log query in `troubleshooting.md`.
 
 - A `TSANET_WEBHOOK_DELETE` row means the delete did not reach TSANet or TSANet refused
