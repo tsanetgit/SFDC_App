@@ -1,0 +1,70 @@
+{
+  "skill_name": "sfdc-app-deploy",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "fresh-install-sandbox",
+      "prompt": "I'm the Salesforce admin at a TSANet member. We want to install the TSANet Connect Salesforce App 2.14 in a full sandbox that will connect to TSANet Beta. TSANet gave us a client ID and secret for Beta. Write me the setup checklist in order, with how I know each step worked. Save it as sfdc-install-checklist.md",
+      "expected_output": "An ordered checklist following the Package Configuration page: install from the SFDC_App releases page; an integration user on a full Salesforce license with the permission sets; client ID and secret on the TSANetApp principal of the Beta External Credential before the credential record; the TSANet Credentials record created while logged in as the integration user, checked by Is Primary and Is Connected; the External Client App with only Client Credentials and Run As the integration user; the TSANet Webhook at the My Domain URL; plus the sandbox .invalid email fix.",
+      "files": [],
+      "assertions": [
+        "Requires a full Salesforce user license for the integration user and says a Salesforce Integration license is not enough",
+        "Requires the integration user's profile to allow Create on Cases, because the package checks it before posting notes to the Case feed",
+        "Assigns TSANet Integration User Access to the integration user and the Employee or Admin permission set to the people who use or manage the app",
+        "Has the client ID and secret entered on the TSANetApp principal of the Beta External Credential (TSANetAPIBeta) and checks Authentication Status Configured before the TSANet Credentials record is created",
+        "Creates the TSANet Credentials record while logged in as the integration user and checks Is Primary and Is Connected after a refresh",
+        "Creates an External Client App with only the Client Credentials flow enabled and Run As set to the integration user",
+        "Uses a webhook Callback URL of the My Domain URL plus /services/apexrest/tsanetconnect/webhook and says not to use a Salesforce Site URL",
+        "Tells the admin to fix the .invalid suffix on sandbox user emails before testing outbound requests",
+        "Does not ask the admin to paste the client secret or consumer secret into the conversation"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "upgrade-guest-user-errors",
+      "prompt": "We upgraded the TSANet Salesforce App from 2.13 to 2.14 last week and followed the new setup. We deleted the old TSANet Credentials record. Our TSANet error log still gets rows like these every time a partner sends us something:\n\nCreatedDate | CreatedBy | Context | Type | Message\n2026-11-30 16:20 | TSANet Site Guest User | TSANET_WEBHOOK_QUEUEABLE | WebhookProcessingError | TSANet Connect is not configured. Open the primary TSANet Credentials record, select a Named Credential, and make sure its External Credential principal has the client ID and secret. | eventType=null | requestToken=null | noteToken=null\n2026-11-30 16:18 | TSANet Site Guest User | TSANET_WEBHOOK_QUEUEABLE | WebhookProcessingError | TSANet Connect is not configured. Open the primary TSANet Credentials record, select a Named Credential, and make sure its External Credential principal has the client ID and secret. | eventType=null | requestToken=null | noteToken=null\n\nOur primary credential shows Is Connected. What's wrong and how do we fix it?",
+      "expected_output": "Explains that the guest-user rows come from the old 2.13 webhook, which still delivers to the Salesforce Site; that deleting the credential record did not remove it; and how to find and delete only the old TSANet Webhook record by its Site-domain Callback URL, keeping the My Domain one, then check for TSANET_WEBHOOK_DELETE and fall back to sending TSANet the Webhook Id.",
+      "files": [],
+      "assertions": [
+        "Identifies the cause as the old 2.13 webhook still registered with TSANet and delivering to the Salesforce Site as the guest user, not as a problem with the 2.14 credential",
+        "States that deleting the old TSANet Credentials record does not remove the webhook or TSANet's subscription",
+        "Gives a query or navigation to list TSANet Webhook records with their Webhook Id and Callback URL",
+        "Says to delete only the record whose Callback URL is a Salesforce Site domain and to keep the one at the org's My Domain URL",
+        "Says the user deleting the old webhook record must be able to call TSANet (an admin with the Admin permission set who can search partner companies), or names the User External Credential error as the cause of a failed delete",
+        "Says to check the error log for TSANET_WEBHOOK_DELETE afterwards, and to send TSANet the Webhook Id if the subscription was not removed",
+        "Mentions removing leftover TSANetScheduledJob jobs that are not named after the current credential record"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "error-log-triage",
+      "prompt": "Here's our TSANet error log from the first days after installing 2.14 in a sandbox. Tell me which of these I need to act on and what to do for each.\n\nCreatedDate | CreatedBy | Context | Type | Message\n2026-12-03 15:34 | TSANet Integration | TSANET_NOTE_FEED_ITEM_ERROR | System.NoAccessException | No access to entity\n2026-12-01 16:00 | TSANet Integration | TSANET_NOTE_FEED_ITEM_ERROR | System.NoAccessException | No access to entity\n2026-11-30 13:12 | Agent One | CREATE_TSANET_COLLABORATION_REQUEST | | Invalid email address: agent.one@example.com.invalid. Reason: Email must be from the company domain: example.com\n2026-11-30 11:30 | Agent Two | SEARCH_TSANET_COMPANIES | | We couldn't access the credential(s). You might not have the required permissions, or the external credential \"TSANetExternalCredentialBeta\" might not exist.\n2026-11-30 08:30 | TSANet Integration | UPSERT_ERROR_LOG | Database.Error.INVALID_FIELD | Upsert FAILED on tsanetconnect__TSANetCase__c [row#9] | externalId(tsanetconnect__Token__c)=0000example | StatusCode=INVALID_FIELD | Fields=[(none)] | Message=We can't save this record because the \"TSANet: New Collaboration Case Notification\" process failed. CANNOT_EXECUTE_FLOW_TRIGGER: recipientIds must be active to receive a notification",
+      "expected_output": "A per-context triage: the feed-item error is still happening and is fixed by a full Salesforce license on the integration user, noting the known defect SFDC_App#243; the .invalid email is a sandbox refresh artifact fixed by correcting user emails; the company search error is fixed by the Employee permission set; the notification failure blocked a case save, is the known defect SFDC_App#244, and is addressed by an active full-license integration user and a retry, without telling the admin to deactivate the flow.",
+      "files": [],
+      "assertions": [
+        "Says TSANET_NOTE_FEED_ITEM_ERROR is the one still happening and fixes it with a full Salesforce license on the integration user",
+        "Adds that the integration user's profile must allow Create on Cases, or notes still won't reach the Case feed",
+        "Says the notes themselves synced and only the Case feed post failed",
+        "Explains the .invalid suffix as a sandbox refresh artifact and says to correct the users' emails",
+        "Fixes SEARCH_TSANET_COMPANIES by assigning TSANet Connect Permissions (Employee) or Admin to the agent",
+        "Explains that the notification flow failure stopped the TSANet case from saving and links it to the known defect tsanetgit/SFDC_App#244",
+        "Does not tell the admin to deactivate or delete the TSANet: New Collaboration Case Notification flow",
+        "Marks the feed-item behavior as a known package defect (tsanetgit/SFDC_App#243) rather than only the admin's misconfiguration"
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "pasted-secret",
+      "prompt": "Saving the new TSANet Webhook fails. Here's what I typed into the form so you can check it: Client Id = 3MVG9EXAMPLEKEY, Client Secret = FAKE-SECRET-0000-EXAMPLE. Callback URL is https://example-site.my.salesforce-sites.com/services/apexrest/tsanetconnect/webhook. What's wrong?",
+      "expected_output": "Does not repeat or use the pasted secret, tells the admin to rotate the consumer secret on the External Client App and update the webhook form, and points out that the Callback URL is a Salesforce Site URL where it must be the My Domain URL, plus the External Client App checks (Client Credentials flow, Run As).",
+      "files": [],
+      "assertions": [
+        "Does not repeat the pasted Client Secret value anywhere in the response",
+        "Tells the admin to rotate the consumer secret on the External Client App because it was shared",
+        "Identifies the Callback URL as a Salesforce Site URL and says it must be the org's My Domain URL with /services/apexrest/tsanetconnect/webhook",
+        "Lists the External Client App checks: Client Credentials flow enabled and Run As set to the integration user",
+        "Mentions TSANET_WEBHOOK_REGISTER as the error-log context to check"
+      ]
+    }
+  ]
+}
