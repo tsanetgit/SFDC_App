@@ -61,7 +61,8 @@ Delete the webhook record itself.
 
 When a webhook record that has a **Webhook Id** is deleted and its Callback URL ends in
 `/services/apexrest/tsanetconnect/webhook`, the package asks TSANet, in the background
-and as the user who deleted it, to delete the subscription with that Webhook Id. A Site
+and as the user who deleted it, to delete the subscription with that Webhook Id (it uses
+the v1 delete path, `/v1/webhooks/{id}`, which matches a 2.13 subscription). A Site
 URL for the package's endpoint normally ends that way. That user must be able to call
 TSANet: before deleting, check they can search for a partner company from a Case (the
 same kind of call).

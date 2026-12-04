@@ -9,6 +9,7 @@
       "files": [],
       "assertions": [
         "Requires a full Salesforce user license for the integration user and says a Salesforce Integration license is not enough",
+        "Requires the integration user's profile to allow Create on Cases, because the package checks it before posting notes to the Case feed",
         "Assigns TSANet Integration User Access to the integration user and the Employee or Admin permission set to the people who use or manage the app",
         "Has the client ID and secret entered on the TSANetApp principal of the Beta External Credential (TSANetAPIBeta) and checks Authentication Status Configured before the TSANet Credentials record is created",
         "Creates the TSANet Credentials record while logged in as the integration user and checks Is Primary and Is Connected after a refresh",
@@ -42,6 +43,7 @@
       "files": [],
       "assertions": [
         "Says TSANET_NOTE_FEED_ITEM_ERROR is the one still happening and fixes it with a full Salesforce license on the integration user",
+        "Adds that the integration user's profile must allow Create on Cases, or notes still won't reach the Case feed",
         "Says the notes themselves synced and only the Case feed post failed",
         "Explains the .invalid suffix as a sandbox refresh artifact and says to correct the users' emails",
         "Fixes SEARCH_TSANET_COMPANIES by assigning TSANet Connect Permissions (Employee) or Admin to the agent",

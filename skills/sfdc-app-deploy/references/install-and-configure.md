@@ -44,6 +44,7 @@ call TSANet through the External Credential, which needs this set's read access 
 External Credential. Without it, the first syncs log "You don't have read permissions on
 the User External Credential object."
 
+<!-- PROVISIONAL(tsanetgit/SFDC_App#243): the Case Create requirement and the feed-item defect note follow the 2.14.0 guard; when #243 closes, keep or drop Case Create to match the fix, and update evals/evals.json to match. -->
 The integration user's profile must also allow **Create** on Cases. Before posting a
 partner's note to the Case feed, the package checks that the running user can create
 Cases, and `TSANet Integration User Access` grants Case read only. Without it, notes

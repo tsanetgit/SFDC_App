@@ -49,6 +49,8 @@ GitBook page before relying on version-specific details.
    password, the Site Guest User and Remote Site Settings, none of which 2.14 uses. Use
    its error-log query, not its credential advice.
 
+<!-- PROVISIONAL(tsanetgit/SFDC_App#243): the Case Create requirement and the feed-item defect note follow the 2.14.0 guard; when #243 closes, keep or drop Case Create to match the fix, and update evals/evals.json to match. -->
+
 ## What 2.14 needs, in one screen
 
 - **An integration user with a full Salesforce license** and a profile that allows
@@ -107,8 +109,10 @@ a secret anyway, don't repeat it or use it, and tell them to rotate it:
 - **The External Client App's consumer secret:** rotate it on the app, then delete the
   TSANet Webhook record and create a new one with the new values. The record doesn't
   store them: they reach TSANet only when the record is created, and deleting it removes
-  TSANet's subscription. Partner updates still arrive through the 15-minute sync in
-  between.
+  TSANet's subscription. Delete it as an admin with `TSANet Connect Permissions (Admin)`
+  who can search partner companies, then check the error log for
+  `TSANET_WEBHOOK_DELETE`, as in `references/upgrade-from-2-13.md`. Partner updates
+  still arrive through the 15-minute sync in between.
 
 When the admin shares error rows or screenshots, use placeholders such as
 `<My Domain URL>` and `user@example.com` in anything you write down. Real org IDs,

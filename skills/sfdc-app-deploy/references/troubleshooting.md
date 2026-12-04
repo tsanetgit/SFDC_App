@@ -46,6 +46,9 @@ GROUP BY tsanetconnect__Context__c, tsanetconnect__Type__c, CreatedById
 ORDER BY MAX(CreatedDate) DESC
 ```
 
+The query returns user Ids. To see who they are, run
+`SELECT Id, Name FROM User WHERE Id IN ('<id>', '<id>')` with the Ids it returned.
+
 **The integration user's license and profile:**
 
 ```sql
@@ -106,10 +109,11 @@ integration user.
 Integration User Access` permission set, and make sure its profile allows Create on
 Cases: the package checks Case create before posting, and that permission set grants
 Case read only. Without Case create, notes never reach the feed, whether or not this
-error is logged. New notes then post normally. The package
-posts only notes created that day, so notes that failed on earlier days stay off the feed;
-they are still on the TSANet case.
+error is logged. With both in place, new notes post normally. The package posts only
+notes created that day, so notes that failed on earlier days stay off the feed; they are
+still on the TSANet case.
 
+<!-- PROVISIONAL(tsanetgit/SFDC_App#243): the Case Create requirement and the feed-item defect note follow the 2.14.0 guard; when #243 closes, keep or drop Case Create to match the fix, and update evals/evals.json to match. -->
 **Known 2.14.0 defect:** when the user can't create feed posts, the package should skip
 quietly but instead logs this error, because it strips inaccessible fields before its
 own permission check (`tsanetgit/SFDC_App#243`). That permission set's description also
@@ -184,6 +188,7 @@ on that run.
 holds a full Salesforce license, as install Step 1 requires. If the same cases keep
 failing on later syncs, send TSANet the rows.
 
+<!-- PROVISIONAL(tsanetgit/SFDC_App#244): describes the 2.14.0 notification flow; when #244 closes, rewrite this entry and its eval assertion to match the fix. -->
 **Known 2.14.0 defect:** a failed notification should not block the save
 (`tsanetgit/SFDC_App#244`).
 
