@@ -147,3 +147,22 @@ is a Site domain is an old 2.13 webhook: see `upgrade-from-2-13.md`.
 Lightning page layout, dynamic actions, the sync schedule (Salesforce cron has no `*/15`
 form; one schedule per minute value) and the TSANet flows are covered under "Optional
 configuration and reference" on the Package Configuration page.
+
+## Sources, for anyone checking
+
+Steps and order are the Package Configuration page's. Package facts are from
+`force-app/main/default/` at 2.14 (classes under `classes/`):
+
+- Case Create: `TSANetHelper.cls:102-103`. Integration User Access grants Case read only,
+  and User External Credential read
+  (`permissionsets/TSANet_Integration_User_Access.permissionset-meta.xml:571-577`, `:661-667`).
+- `TSANetApp` and the `Prod` and `Beta` labels: `:24` and `:28` of
+  `externalCredentials/TSANetExternalCredentialProd` and `...Beta.externalCredential-meta.xml`.
+- The credential record: Is Primary defaults to checked
+  (`objects/TSANet_Credentials__c/fields/isPrimary__c.field-meta.xml:4`); one primary
+  (`TSANetCredentialsHelper.cls:40-47`); becoming primary starts the sync (`:19`), and
+  unchecking aborts the jobs (`:63-68`); the sync, its failure and the jobs
+  (`InternalProcessManager.cls:22-46`, `:115-119`).
+- Webhooks: the endpoint (`TSANetWebhookRestService.cls:8`); event types
+  (`lwc/tsaNetWebhookCreator/tsaNetWebhookCreator.js:64`, `TSANetWebhookService.cls:103`,
+  `:180-192`); Client Id and Secret sent, never stored (`:66`, `:146-155`).

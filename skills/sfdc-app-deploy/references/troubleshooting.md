@@ -269,3 +269,26 @@ re-check **Is Primary** as the integration user.
 **Debug logs.** For anything else, add a trace flag on the integration user (Setup,
 Debug Logs, User, the integration user, debug level `SFDC_DevConsole`), reproduce, and
 read the log for permission errors, Apex exceptions and flow failures.
+
+## Sources, for anyone checking
+
+Each Context is logged in `force-app/main/default/` at 2.14 (classes under `classes/`):
+`TSANET_NOTE_FEED_ITEM_ERROR` at `TSANetNoteTriggerHelper.cls:53`;
+`TSANET_WEBHOOK_QUEUEABLE` at `TSANetWebhookQueueable.cls:4`, `:52`, `:159`;
+`SEARCH_TSANET_COMPANIES` in `lwc/companySelector/companySelector.js:80`, `:124`;
+`CREATE_TSANET_COLLABORATION_REQUEST` in `lwc/tsaNetCaseCreator/tsaNetCaseCreator.js:77`,
+`:83` and `lwc/tsaNetCaseCreatorFlow/tsaNetCaseCreatorFlow.js:36`, `:84`;
+`UPSERT_ERROR_LOG` at `ErrorManager.cls:69-78`; `TSANET_QUEUEABLE_JOB_ERROR` at
+`TSANetQueueableJob.cls:104-107`; `TSANET_ACCOUNT_SYNC` at
+`InternalProcessManager.cls:22-28`, `:44-46`; `TSANET_WEBHOOK_REGISTER` and
+`TSANET_WEBHOOK_DELETE` at `TSANetWebhookService.cls:124`, `:209-229`. Also:
+
+- not-configured message: `TSANetConstants.cls:109-111`; notes posted only on their day:
+  `TSANetNoteTriggerHelper.cls:77`, `:83-86`; Case create: `TSANetHelper.cls:102-103`.
+- notification recipient: `flows/TSANet_New_Case_Notification.flow-meta.xml:40-50` calls
+  `flows/TSANetNotification.flow-meta.xml` (`:63-67`, `:89`, `:94`).
+- "Unauthorized" disconnect: `TSANetQueueableJob.cls:108-110`, `:129-146`,
+  `InternalProcessManager.cls:65-69`.
+
+The `.invalid` suffix, the User External Credential message and debug logs are Salesforce
+behavior, and the email-domain rule is TSANet's.
