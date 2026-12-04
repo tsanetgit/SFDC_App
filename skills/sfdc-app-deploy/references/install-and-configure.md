@@ -44,8 +44,14 @@ call TSANet through the External Credential, which needs this set's read access 
 External Credential. Without it, the first syncs log "You don't have read permissions on
 the User External Credential object."
 
-Check: the integration user's Permission Set Assignments list shows the set, and its
-license is `Salesforce`.
+The integration user's profile must also allow **Create** on Cases. Before posting a
+partner's note to the Case feed, the package checks that the running user can create
+Cases, and `TSANet Integration User Access` grants Case read only. Without it, notes
+still sync but never reach the Case feed.
+
+Check: the integration user's Permission Set Assignments list shows the set, its
+license is `Salesforce`, and its profile has Create on Cases (the diagnostics queries in
+`troubleshooting.md` show all three).
 
 ## Step 2: TSANet credentials
 

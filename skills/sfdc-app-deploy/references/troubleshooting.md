@@ -30,6 +30,66 @@ How to read it:
 - Exports can be in the admin's local time zone. Say which when comparing times with
   TSANet.
 
+## Diagnostics (read-only)
+
+Run these in the same Query Editor. They change nothing. Replace `<integration user>`
+with the integration user's full name.
+
+**What is failing, and since when** (last 7 days; change the range as needed):
+
+```sql
+SELECT tsanetconnect__Context__c, tsanetconnect__Type__c, CreatedById,
+       COUNT(Id) rowCount, MIN(CreatedDate) firstSeen, MAX(CreatedDate) lastSeen
+FROM tsanetconnect__TSANetError__c
+WHERE CreatedDate = LAST_N_DAYS:7
+GROUP BY tsanetconnect__Context__c, tsanetconnect__Type__c, CreatedById
+ORDER BY MAX(CreatedDate) DESC
+```
+
+**The integration user's license and profile:**
+
+```sql
+SELECT Name, Username, IsActive, Profile.Name, Profile.UserLicense.Name
+FROM User WHERE Name = '<integration user>'
+```
+
+Expect `IsActive` true and a license of `Salesforce`.
+
+**Its TSANet permission sets, and whether it can create Cases** (two queries; run each
+on its own):
+
+```sql
+SELECT PermissionSet.Label FROM PermissionSetAssignment
+WHERE Assignee.Name = '<integration user>' AND PermissionSet.NamespacePrefix = 'tsanetconnect'
+
+SELECT Parent.Label, Parent.IsOwnedByProfile, PermissionsRead, PermissionsCreate
+FROM ObjectPermissions
+WHERE SobjectType = 'Case' AND ParentId IN
+      (SELECT PermissionSetId FROM PermissionSetAssignment WHERE Assignee.Name = '<integration user>')
+```
+
+Expect `TSANet Integration User Access` in the first, and `PermissionsCreate` true on
+at least one row of the second (usually the profile's).
+
+**The credential records:**
+
+```sql
+SELECT Name, tsanetconnect__isPrimary__c, tsanetconnect__isConnected__c,
+       tsanetconnect__NamedCredential__c, tsanetconnect__CompanyName__c, CreatedBy.Name
+FROM tsanetconnect__TSANet_Credentials__c
+```
+
+Expect exactly one primary record, connected, created by the integration user.
+
+**The sync jobs:**
+
+```sql
+SELECT CronJobDetail.Name, State, NextFireTime, CreatedBy.Name
+FROM CronTrigger WHERE CronJobDetail.Name LIKE 'TSANetScheduledJob%'
+```
+
+Expect four jobs named after the primary record's Id, created by the integration user.
+
 ## Errors by Context
 
 ### `TSANET_NOTE_FEED_ITEM_ERROR`: "No access to entity"
@@ -43,7 +103,10 @@ Case feed posts. The usual cause is a **Salesforce Integration** license on the
 integration user.
 
 **Do:** give the integration user a full **Salesforce** license, keeping the `TSANet
-Integration User Access` permission set. New notes then post normally. The package
+Integration User Access` permission set, and make sure its profile allows Create on
+Cases: the package checks Case create before posting, and that permission set grants
+Case read only. Without Case create, notes never reach the feed, whether or not this
+error is logged. New notes then post normally. The package
 posts only notes created that day, so notes that failed on earlier days stay off the feed;
 they are still on the TSANet case.
 

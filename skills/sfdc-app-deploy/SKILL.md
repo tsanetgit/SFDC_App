@@ -33,9 +33,11 @@ GitBook page before relying on version-specific details.
    (`https://tsanet.gitbook.io/connect/documentation/salesforce-app/installation-guide/package-configuration`).
    This page is current for 2.14 and is the authority for setup steps. If this skill and
    that page disagree, the page wins: tell the admin, and tell TSANet so the skill gets
-   fixed. This skill adds to it in one place on purpose: it assigns `TSANet Integration
+   fixed. This skill adds to it in two places on purpose. It assigns `TSANet Integration
    User Access` in Step 1, which the page's Step 1 table lists but assigns only in 3.1,
-   because the sync jobs start as the integration user in Step 2. The page's full-license
+   because the sync jobs start as the integration user in Step 2. And it requires Case
+   Create on the integration user's profile, which the package checks before posting a
+   note to the Case feed and the page doesn't mention. The page's full-license
    rule for the integration user stands, although that permission set's own description
    in Salesforce says it fits the Salesforce Integration license.
 2. **The package itself** (this repository, `force-app/`). Error contexts, field names
@@ -49,9 +51,9 @@ GitBook page before relying on version-specific details.
 
 ## What 2.14 needs, in one screen
 
-- **An integration user with a full Salesforce license.** A Salesforce Integration
-  license is not enough: webhooks run as this user, and on that license they cannot
-  create the Case feed posts for collaboration requests and notes.
+- **An integration user with a full Salesforce license** and a profile that allows
+  Create on Cases. A Salesforce Integration license is not enough: webhooks run as this
+  user, and without both, partners' notes never reach the Case feed.
 - **Permission sets:** `TSANet Integration User Access` on the integration user only;
   `TSANet Connect Permissions (Admin)` for admins; `TSANet Connect Permissions (Employee)`
   for every agent who works TSANet cases.
@@ -99,9 +101,14 @@ keyed on the exact Context value the package writes.
 Never ask the admin to paste a client secret, consumer secret, password or token into
 the conversation, and never write one into a file. They enter secrets directly in
 Salesforce Setup; you only need to know whether a field is filled in. If someone pastes
-a secret anyway, don't repeat it or use it, and tell them to rotate it: a new client
-secret from TSANet for the Named Credential, or a new consumer key and secret on the
-External Client App (then update the TSANet Webhook record).
+a secret anyway, don't repeat it or use it, and tell them to rotate it:
+- **The TSANet client secret** (Named Credential): ask TSANet for a new one and enter
+  it on the `TSANetApp` principal.
+- **The External Client App's consumer secret:** rotate it on the app, then delete the
+  TSANet Webhook record and create a new one with the new values. The record doesn't
+  store them: they reach TSANet only when the record is created, and deleting it removes
+  TSANet's subscription. Partner updates still arrive through the 15-minute sync in
+  between.
 
 When the admin shares error rows or screenshots, use placeholders such as
 `<My Domain URL>` and `user@example.com` in anything you write down. Real org IDs,

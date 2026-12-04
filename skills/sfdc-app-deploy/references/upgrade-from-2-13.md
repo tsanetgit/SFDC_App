@@ -75,8 +75,9 @@ Check: wait a minute, then run the error-log query in `troubleshooting.md`.
   package deleted only the Salesforce record and made no call.
 
 In either case, send TSANet the Webhook Id and the Callback URL domain and ask them to
-remove that subscription. The same applies if the record was already deleted earlier
-and guest-user rows keep appearing: TSANet can find the subscription from the member
+remove that subscription. Do the same if guest-user rows keep appearing after the
+delete, even with no `TSANET_WEBHOOK_DELETE` row, or if the record was deleted earlier
+and you no longer have the Webhook Id: TSANet can find the subscription from the member
 company.
 
 Once the old webhook is gone, the Salesforce Site is no longer needed for TSANet. If
