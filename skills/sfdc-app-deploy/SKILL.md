@@ -2,15 +2,15 @@
 name: sfdc-app-deploy
 description: >
   Help TSANet members (and anyone assisting them) install, configure, upgrade and
-  troubleshoot the TSANet Connect Salesforce App, the managed package with namespace
-  tsanetconnect built from tsanetgit/SFDC_App. Covers a fresh 2.14 install (integration
-  user and license, permission sets, the TSANet Credentials record and Named Credential,
-  the External Client App and the TSANet Webhook), upgrading from 2.13 (removing the old
-  Salesforce Site webhook and username/password setup), and reading the TSANet Error log
-  (tsanetconnect__TSANetError__c) to say what each error means and what to do. Use this
-  skill whenever someone mentions the TSANet Salesforce App, the tsanetconnect package,
-  TSANet Credentials, TSANet webhooks in Salesforce, TSANet errors in a Salesforce org,
-  or collaboration requests or notes not showing up on a Salesforce Case, even if they
+  troubleshoot the TSANet Connect Salesforce App, the tsanetconnect managed package
+  built from tsanetgit/SFDC_App. Covers a fresh 2.14 install (integration user and
+  license, permission sets, TSANet Credentials record, Named Credential, External Client
+  App, TSANet Webhook), upgrading from 2.13 (removing the old Salesforce Site webhook
+  and username/password setup), and reading the TSANet Error log
+  (tsanetconnect__TSANetError__c) to explain each error and what to do. Use it whenever
+  someone mentions the TSANet Salesforce App, the tsanetconnect package, TSANet
+  Credentials, TSANet webhooks in Salesforce, TSANet errors in a Salesforce org, or
+  collaboration requests or notes not showing up on a Salesforce Case, even if they
   never name the repository. For Connect REST API semantics (endpoints, case lifecycle
   rules) defer to the tsanet-connect skill; this skill owns getting the Salesforce App
   installed, configured and healthy.
