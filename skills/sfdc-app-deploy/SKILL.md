@@ -42,12 +42,12 @@ GitBook page before relying on version-specific details.
    in Salesforce says it fits the Salesforce Integration license.
 2. **The package itself** (this repository, `force-app/`). Error contexts, field names
    and job names in this skill come from the code.
-3. **Two GitBook pages are partly 2.13 text.** The Installation Guide page still says to
-   check "grant access to these third-party websites" (2.14 ships no Remote Site
-   Settings; callouts go through Named Credentials) and its upgrade link points at an
-   old repository name. The Debug & Report Issues page still mentions a username and
-   password, the Site Guest User and Remote Site Settings, none of which 2.14 uses. Use
-   its error-log query, not its credential advice.
+3. **The Installation Guide page is partly 2.13 text.** It still says to check "grant
+   access to these third-party websites" (2.14 ships no Remote Site Settings; callouts
+   go through Named Credentials) and its upgrade link points at an old repository name.
+   The Debug & Report Issues page was rewritten for 2.14 and links to the
+   [SFDC_App wiki](https://github.com/tsanetgit/SFDC_App/wiki), the member-facing
+   version of `references/troubleshooting.md`.
 
 <!-- PROVISIONAL(tsanetgit/SFDC_App#243): the Case Create requirement and the feed-item defect note follow the 2.14.0 guard; when #243 closes, keep or drop Case Create to match the fix, and update evals/evals.json to match. -->
 
@@ -55,10 +55,15 @@ GitBook page before relying on version-specific details.
 
 - **An integration user with a full Salesforce license** and a profile that allows
   Create on Cases. A Salesforce Integration license is not enough: webhooks run as this
-  user, and without both, partners' notes never reach the Case feed.
-- **Permission sets:** `TSANet Integration User Access` on the integration user only;
+  user, and without both, partners' notes never reach the Case feed. If Case sharing is
+  Private, it also needs access to the Cases it posts to, for example through a sharing
+  rule.
+<!-- PROVISIONAL(tsanetgit/SFDC_App#248): the automation-user requirement follows the 2.14.0 refresh; when #248 closes, keep or drop it to match the fix. -->
+- **Permission sets:** `TSANet Integration User Access` on the integration user;
   `TSANet Connect Permissions (Admin)` for admins; `TSANet Connect Permissions (Employee)`
-  for every agent who works TSANet cases.
+  for every agent who works TSANet cases. An automation user that accepts, rejects,
+  closes or adds notes to TSANet cases also needs `TSANet Integration User Access`, or
+  should run as the integration user.
 - **The Named Credential the package ships** (`TSANetAPI` for Production, `TSANetAPIBeta`
   for Beta), with the client ID and secret TSANet supplied entered on its External
   Credential principal `TSANetApp`. No TSANet password is stored in Salesforce.
@@ -85,7 +90,9 @@ keyed on the exact Context value the package writes.
 - **Ask for the error log early.** One query (in `references/troubleshooting.md`) shows
   what failed, when, and as which user. The user column alone often names the cause: a
   "Site Guest User" row means an old 2.13 webhook; an integration-user row with "No
-  access to entity" means the license.
+  access to entity" means its license, Chatter, Case permissions or Case sharing; an
+  agent or automation row with "fields being inaccessible" means that user's field
+  access.
 - **Work in the order the guide sets.** Most install failures are steps done out of
   order: the credential record created before the client ID and secret were saved, or
   created as an admin instead of the integration user.

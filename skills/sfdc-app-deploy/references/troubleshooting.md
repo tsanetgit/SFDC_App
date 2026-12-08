@@ -23,8 +23,11 @@ To look at one kind, add `WHERE tsanetconnect__Context__c = '<CONTEXT>'` before
 How to read it:
 
 - **Created By** tells you which path failed. The integration user means the scheduled
-  sync or a webhook delivery. An agent means something that agent did in the UI. A "Site
-  Guest User" means an old 2.13 webhook.
+  sync or a webhook delivery. An agent means something that agent did in the UI. An
+  automation user (a flow or integration of the org's own) means an action it took. After
+  an agent or automation acts on a TSANet case, the package refreshes that case as the
+  same user, so its errors carry that user too. A "Site Guest User" means an old 2.13
+  webhook.
 - **Group by Context and look at the newest row of each.** Many rows from install day
   that have stopped are history; the contexts still appearing today are the work.
 - Exports can be in the admin's local time zone. Say which when comparing times with
@@ -74,6 +77,28 @@ WHERE SobjectType = 'Case' AND ParentId IN
 Expect `TSANet Integration User Access` in the first, and `PermissionsCreate` true on
 at least one row of the second (usually the profile's).
 
+**Whether it has Chatter** (Case feed posts are Chatter posts):
+
+```sql
+SELECT Label, IsOwnedByProfile, PermissionsChatterInternalUser
+FROM PermissionSet
+WHERE Id IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE Assignee.Name = '<integration user>')
+```
+
+Expect `PermissionsChatterInternalUser` true on at least one row.
+
+**Whether it can see a given Case** (use a Case whose feed post failed, and the
+integration user's Id):
+
+```sql
+SELECT RecordId, HasReadAccess, HasEditAccess
+FROM UserRecordAccess
+WHERE UserId = '<integration user Id>' AND RecordId = '<Case Id>'
+```
+
+Expect `HasReadAccess` true. False usually means Case sharing is Private and no sharing
+rule includes the integration user.
+
 **The credential records:**
 
 ```sql
@@ -101,17 +126,37 @@ Expect four jobs named after the primary record's Id, created by the integration
 whenever a partner adds a note.
 
 **Means:** the note itself synced (it is in TSANet Notes), but the package could not
-post it to the linked Salesforce Case's feed, because the integration user can't create
-Case feed posts. The usual cause is a **Salesforce Integration** license on the
-integration user.
+post it to the linked Salesforce Case's feed, because Salesforce refused the integration
+user access to Case feed posts.
 
-**Do:** give the integration user a full **Salesforce** license, keeping the `TSANet
-Integration User Access` permission set, and make sure its profile allows Create on
-Cases: the package checks Case create before posting, and that permission set grants
-Case read only. Without Case create, notes never reach the feed, whether or not this
-error is logged. With both in place, new notes post normally. The package posts only
-notes created that day, so notes that failed on earlier days stay off the feed; they are
-still on the TSANet case.
+**Do:** check these on the integration user, using the diagnostics above before and
+after each change:
+
+1. **License:** a full **Salesforce** license. A **Salesforce Integration** license
+   doesn't include Chatter.
+2. **Chatter:** if its profile or license has Chatter off, turn on **Chatter Internal
+   User**.
+3. **Case permissions:** Read and Create on Case, on its profile or in a permission set.
+   The package checks Case create before posting, and `TSANet Integration User Access`
+   grants Case read only. If the org's own automation updates Case fields during the
+   sync, it also needs Edit and access to those fields.
+4. **Case record access:** with Private Case sharing, it may not see the Cases it posts
+   to. Share them with it, for example with a sharing rule to a public group that
+   contains it.
+5. Keep `TSANet Integration User Access` assigned.
+
+Do 2 and 3 together: with Chatter but without Case create, the error stops, but notes
+still never reach the feed and nothing is logged. To confirm, have the partner add a
+**new** note and check the Case feed for a post titled `TSANet Note - ` and the note's
+token. The package posts only notes created that day, so notes that failed on earlier
+days stay off the feed; they are still on the TSANet case.
+
+**If it still fails:** this error has been seen to continue with all of the above in
+place, in an org whose own automation accepted cases when an agent added a comment. Ask
+for a debug log on the integration user covering the failing step (with the matching
+error row's time), the diagnostics results, and the org's own flows, triggers or other
+automation on Case, Case Comment or FeedItem with the user each runs as, and send them
+to TSANet.
 
 <!-- PROVISIONAL(tsanetgit/SFDC_App#243): the Case Create requirement and the feed-item defect note follow the 2.14.0 guard; when #243 closes, keep or drop Case Create to match the fix, and update evals/evals.json to match. -->
 **Known 2.14.0 defect:** when the user can't create feed posts, the package should skip
@@ -119,6 +164,27 @@ quietly but instead logs this error, because it strips inaccessible fields befor
 own permission check (`tsanetgit/SFDC_App#243`). That permission set's description also
 says it suits the Salesforce Integration license, which is wrong for webhooks; follow
 the license rule above.
+
+### `TSANET_NOTE_FEED_ITEM_MAPPING_ERROR`: "Error while parsing Rich Text Content"
+
+**Seen:** "Error while parsing Rich Text Content: The markup in the document following
+the root element must be well-formed." Created By is whoever's transaction saved the
+note: the integration user for a sync or webhook, or the user who acted, for the refresh
+after an action. Other notes on the same case post normally.
+
+**Means:** the note synced and the permission checks passed, but Salesforce rejected the
+Case feed post's body. Before posting, the package cleans up the note's HTML for the
+feed. When the HTML has a `<div>` with attributes, such as a styled email footer,
+signature or quoted reply, the cleanup removes the opening tag but turns the closing
+tag into `</p>`, which leaves an unmatched tag.
+
+**Do:** nothing in the org fixes this; don't change permissions for it. The note is still
+on the TSANet case; only its feed post is missing. Tell the admin that notes built from
+styled HTML, often forwarded or copied emails, will fail the same way until the fix
+ships, and that plain-text notes are not affected.
+
+<!-- PROVISIONAL(tsanetgit/SFDC_App#249): describes the 2.14.0 sanitizer; when #249 closes, rewrite this entry to match the fix. -->
+**Known 2.14.0 defect:** `tsanetgit/SFDC_App#249`.
 
 ### `TSANET_WEBHOOK_QUEUEABLE`: "TSANet Connect is not configured..."
 
@@ -191,6 +257,47 @@ failing on later syncs, send TSANet the rows.
 <!-- PROVISIONAL(tsanetgit/SFDC_App#244): describes the 2.14.0 notification flow; when #244 closes, rewrite this entry and its eval assertion to match the fix. -->
 **Known 2.14.0 defect:** a failed notification should not block the save
 (`tsanetgit/SFDC_App#244`).
+
+### `UPSERT_ERROR_LOG`: "fields being inaccessible", after an agent or automation action
+
+**Seen:** Type `Database.Error.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY`, message beginning
+"Upsert FAILED on tsanetconnect__TSANetCase__c" or "tsanetconnect__TSANetNote__c" and
+containing "Operation failed due to fields being inaccessible", created by an agent or
+automation user, not the integration user. The rows come in a group a few seconds after
+the action: one for the TSANet case and one for each of its notes. In 2.14.0 the fields
+named are usually the five added in 2.14: `DocumentId__c` and `DocumentName__c` on
+TSANet Case, `Type__c`, `Direction__c` and `CompanyId__c` on TSANet Note.
+
+**Means:** the action reached TSANet. The refresh after it failed, so the TSANet case
+record may not show the new status and new notes may be missing. That refresh runs after
+accept, reject, close, request or send information, a new note, a new collaboration
+request, and a change of owner or response, as the user who acted, in user mode. In 2.14
+the TSANet Case and Note field access moved into `TSANet Integration User Access`; the
+Employee and Admin permission sets no longer grant it.
+
+**Do:** for an automation user, assign `TSANet Integration User Access` or run the
+automation as the integration user. For an agent or admin, grant Read and Edit on the
+fields in `Fields=[...]` on the profile or a permission set of the org's own. To check a
+user's access to those fields:
+
+```sql
+SELECT Field, PermissionsRead, PermissionsEdit, Parent.Name
+FROM FieldPermissions
+WHERE ParentId IN (SELECT PermissionSetId FROM PermissionSetAssignment WHERE AssigneeId = '<user Id>')
+AND Field IN ('tsanetconnect__TSANetCase__c.tsanetconnect__DocumentId__c',
+              'tsanetconnect__TSANetCase__c.tsanetconnect__DocumentName__c',
+              'tsanetconnect__TSANetNote__c.tsanetconnect__Type__c',
+              'tsanetconnect__TSANetNote__c.tsanetconnect__Direction__c',
+              'tsanetconnect__TSANetNote__c.tsanetconnect__CompanyId__c')
+```
+
+A field missing from the results, or with `PermissionsEdit` false everywhere, is one the
+user can't write. To confirm, repeat the action on a test case: no new rows, and the
+status and notes update.
+
+<!-- PROVISIONAL(tsanetgit/SFDC_App#248): describes 2.14.0 behavior; when #248 closes, rewrite this entry to match the fix. -->
+**Known 2.14.0 defect:** a regression from 2.13, where the Employee and Admin permission
+sets granted this field access (`tsanetgit/SFDC_App#248`). The fix above still applies.
 
 ### `UPSERT_ERROR_LOG`: any other message
 
@@ -274,6 +381,7 @@ read the log for permission errors, Apex exceptions and flow failures.
 
 Each Context is logged in `force-app/main/default/` at 2.14 (classes under `classes/`):
 `TSANET_NOTE_FEED_ITEM_ERROR` at `TSANetNoteTriggerHelper.cls:53`;
+`TSANET_NOTE_FEED_ITEM_MAPPING_ERROR` at `TSANetNoteTriggerHelper.cls:136`, `:153`;
 `TSANET_WEBHOOK_QUEUEABLE` at `TSANetWebhookQueueable.cls:4`, `:52`, `:159`;
 `SEARCH_TSANET_COMPANIES` in `lwc/companySelector/companySelector.js:80`, `:124`;
 `CREATE_TSANET_COLLABORATION_REQUEST` in `lwc/tsaNetCaseCreator/tsaNetCaseCreator.js:77`,
@@ -287,6 +395,9 @@ Each Context is logged in `force-app/main/default/` at 2.14 (classes under `clas
   `TSANetNoteTriggerHelper.cls:77`, `:83-86`; Case create: `TSANetHelper.cls:102-103`.
 - notification recipient: `flows/TSANet_New_Case_Notification.flow-meta.xml:40-50` calls
   `flows/TSANetNotification.flow-meta.xml` (`:63-67`, `:89`, `:94`).
+- feed HTML cleanup: `TSANetNoteTriggerHelper.cls:181`, `:198`, `:308-321`.
+- refresh as the acting user: `TSANetAPIService.cls:34`, `:162`, `:180-185`, `:352-354` call
+  `TSANetCaseRefreshService.cls:19-22`, `:34`; user-mode upsert at `TSANetService.cls:240-242`.
 - "Unauthorized" disconnect: `TSANetQueueableJob.cls:108-110`, `:129-146`,
   `InternalProcessManager.cls:65-69`.
 
